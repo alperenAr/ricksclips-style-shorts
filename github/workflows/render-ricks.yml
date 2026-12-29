@@ -1,0 +1,50 @@
+name: Ricks Clips Render
+
+on:
+  workflow_dispatch:
+    inputs:
+      command_type:
+        description: 'Calistirilacak islem (preview = test videosu, full = tam video)'
+        required: true
+        default: 'preview'
+
+jobs:
+  render-short:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Node.js 22 Kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Python ve Sistem Araclarini Kur
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2
+          pip install numpy opencv-python
+
+      - name: Starter Paketlerini Kur
+        working-directory: plugins/ricksclips-style-shorts/skills/ricksclips-style-shorts/starter
+        run: |
+          npm ci
+
+      - name: Videoyu Render Al ve Kontrolleri Calistir
+        working-directory: plugins/ricksclips-style-shorts/skills/ricksclips-style-shorts/starter
+        run: |
+          if [ "${{ github.event.inputs.command_type }}" == "preview" ]; then
+            npm run preview
+            npm run collisions
+            python ../checks/smooth_camera.py out/hook_half.mp4
+            python ../checks/still_frame.py out/hook_half.mp4
+          else
+            npx remotion render Hook out/final.mp4
+          fi
+
+      - name: Videoyu Indirilebilir Yap
+        uses: actions/upload-artifact@v4
+        with:
+          name: ricks-clips-output
+          path: plugins/ricksclips-style-shorts/skills/ricksclips-style-shorts/starter/out/
